@@ -26,7 +26,10 @@ replacement.
   and volume commands over one comm register pair (COMSTAT4/COMCMD4 by
   default), and the Main CPU passes them to Echo once per VBLANK and
   acknowledges them. `examples/sound_cd` runs its game logic on the Sub CPU
-  this way, as a disc and as a Mode 1 cartridge.
+  this way, as a disc and as a Mode 1 cartridge. It also lends Word RAM to
+  the Sub CPU while music is paused (button Up), with the Z80 held off the
+  bus and, on a disc, the Main CPU waiting in Work RAM; `docs/sound.md`
+  gives the steps.
 - **Debug monitor and GDB on hardware**: `main/monitor.h` is a command
   interpreter the host drives over the controller port serial link: memory
   and VDP reads and writes, breakpoints (a `TRAP #15` written over code in

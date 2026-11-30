@@ -104,7 +104,14 @@ Echo's formats come from a tracker module through a converter. The kit's own con
 
 **Disc programs** have no ROM, and Main Work RAM is out of the Z80's reach, so Echo's data goes in 2M Word RAM, owned by the Main CPU. The simplest arrangement, which `examples/sound_cd` uses, is a Main CPU module that runs in place from Word RAM (`MODULE_ROM_ORIGIN` 0x200100 and `MMD_DEST` 0; `docs/modules.md`) with the music linked into it: its streams and instruments are then at Word RAM addresses, and `echo_init` and the play calls take them as usual.
 
-While Echo plays, the Main CPU keeps Word RAM. Before handing it to the Sub CPU, pause the music and stop sound effects (`echo_pause_bgm`, `echo_stop_sfx`) and wait a frame so that Echo has taken the commands; resume after Word RAM comes back. No example exercises this handover yet. In 1M mode the Main CPU sees only one bank at a time; Echo in 1M mode has not been tested.
+While Echo plays, the Main CPU keeps Word RAM. To lend it to the Sub CPU (to load data from the disc, for example):
+
+1. Pause the music and stop sound effects (`echo_pause_bgm`, `echo_stop_sfx`) and wait a frame, so that the YM2612 and the PSG are silent.
+2. Hold the Z80 off the bus (`z80_request_bus`) for as long as the Sub CPU has Word RAM. Pausing is not enough: a paused Echo still reads the envelope of every PSG channel that had a note on, every tick. With Word RAM gone those reads find no data; in MAME they read 0xFF, Echo's envelope loop marker, and the Z80 loops on it until Word RAM comes back.
+3. If the Main program runs from Word RAM, as on a disc, it cannot run there meanwhile, and neither can its VBLANK handler: wait in code in Work RAM, with a VBLANK handler there that raises the Sub CPU's INT2 (which paces the Sub CPU and its CD-ROM access). A routine in a `.data` section runs from Work RAM: the module's init copies it there with the variables.
+4. When Word RAM is back, let the Z80 go and resume the music.
+
+`examples/sound_cd` does this when Up is pressed (`src/lend.s`, `borrow_word_ram` in `src/spx.c`): the Sub CPU keeps Word RAM for 60 frames and writes a pattern, which the Main CPU checks. Verified in MAME (disc: no Z80 reads of Word RAM while the Sub CPU has it, the pattern correct, the music resumes) and on a Mega Drive 2 + Japanese Mega-CD 2 in Mode 1 (one second of silence, then the music). The disc build on hardware is checked on the 2.0 release disc. In 1M mode the Main CPU sees only one bank at a time; Echo in 1M mode has not been tested.
 
 # Sound commands from the Sub CPU
 

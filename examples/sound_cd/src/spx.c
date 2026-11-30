@@ -9,6 +9,7 @@
  *
  *   A      sound effect 0 (beep)       C      stop / play the song
  *   B      sound effect 1 (chime)      Start  pause / resume the song
+ *   Up     borrow Word RAM, as for a disc load while music plays
  */
 
 #include "shared.h"
@@ -33,6 +34,47 @@ GLOBAL_SYM(MODULE_RAM_LENGTH, 0x2000);
 extern void sp_fatal();
 
 static char const * const filenames[] = {"MAIN.MMD;1"};
+
+/**
+ * Borrow Word RAM from the Main CPU (shared.h, LEND_*): pause the music and
+ * stop the effects first, since Echo reads them from Word RAM, write a
+ * pattern for the Main CPU to check, keep Word RAM for LEND_FRAMES as a disc
+ * load would, give it back, and resume.
+ */
+static void borrow_word_ram(u8 const state)
+{
+  static u8 count;
+
+  if (state == STATE_PLAYING)
+    sound_command(SOUND_OP_PAUSE_BGM, 0);
+  sound_command(SOUND_OP_STOP_SFX, 0);
+  // sound_command returns once the command is written: wait until the Main
+  // CPU has passed it to Echo, so that its frame for Echo comes after both
+  while (! sound_command_done())
+    ;
+
+  u16 const request = LEND_REQUEST | ++count;
+  ga_sub_reg_comstat2 = request;
+  ga_sub_wait_2m();
+
+  u16 * const pattern = (u16 *) (WORD_RAM_2M + LEND_OFFSET);
+  u16 value = count;
+  for (u16 i = 0; i < LEND_WORDS; ++i, value += LEND_STEP)
+    pattern[i] = value;
+  for (u8 i = 0; i < LEND_FRAMES; ++i)
+    bios_wait_vsync();
+
+  ga_sub_grant_2m();
+  ga_sub_reg_comstat2 = request | LEND_DONE;
+  while (ga_sub_reg_comcmd3 != (request | LEND_DONE))
+    ;
+  ga_sub_reg_comstat2 = 0;
+  while (ga_sub_reg_comcmd3 != 0)
+    ;
+
+  if (state == STATE_PLAYING)
+    sound_command(SOUND_OP_RESUME_BGM, 0);
+}
 
 static __attribute__((noreturn)) void play(void)
 {
@@ -72,6 +114,8 @@ static __attribute__((noreturn)) void play(void)
         state = STATE_PLAYING;
       }
     }
+    if (pressed & PAD_UP)
+      borrow_word_ram(state);
     ga_sub_reg_comstat1 = state;
   }
 }

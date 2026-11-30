@@ -63,11 +63,13 @@ else
 	@rm -rf $(PROJECT_ID).iso $(PROJECT_ID).cart $(DISC_PATH)/*.mmd $(DISC_PATH)/*.smd $(BUILD_PATH)/*
 endif
 
-# The Main CPU module, run in place in Word RAM with the music
+# The Main CPU module, run in place in Word RAM with the music (lend.s runs
+# from Work RAM while the Sub CPU borrows Word RAM)
 $(DISC_PATH)/main.mmd: \
 	main/ipx_init_stack.s \
 	crash_main.s \
 	song.s \
+	lend.s \
 	main.c
 
 # song.s includes the instruments from res/
@@ -88,6 +90,7 @@ $(PROJECT_ID).cart: \
 	kos_cmp.s \
 	crash_main.s \
 	song.s \
+	lend.s \
 	main.c
 
 $(BUILD_PATH)/mode1_init.s.o: $(BUILD_PATH)/sp_mode1.bin
