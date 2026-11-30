@@ -16,9 +16,19 @@ and was not tested.
 | B | Sound effect: chime |
 | C | Stop or play the music |
 | Start | Pause or resume the music |
+| Up | Lend Word RAM to the Sub CPU for a second, and back |
 
-The screen shows what the Sub CPU has the music doing and the last command
-word the Main CPU passed on.
+The screen shows what the Sub CPU has the music doing, the last command
+word the Main CPU passed on, and the result of the last Word RAM lend.
+
+Up does what a program does to load data from the disc while music plays:
+the Sub CPU pauses the music, asks for Word RAM, writes a pattern into it
+and keeps it for 60 frames, then gives it back and resumes the music. The
+Main CPU holds the Z80 off the bus meanwhile, because a paused Echo still
+reads PSG envelopes from Word RAM, and on a disc it waits in Work RAM
+(`src/lend.s`), since its own code is in Word RAM. Back in Word RAM it
+checks the pattern and shows how many frames it waited. See
+`docs/sound.md`, "Mega CD programs".
 
 ## Builds
 
